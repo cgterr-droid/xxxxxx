@@ -1,2 +1,2 @@
-API_SERVER=http://114.67.204.131:25554
-RENDEZVOUS_SERVER=114.67.204.131
+# Client server addresses are maintained in libs/hbb_common/src/server_profiles.rs.
+# Kept as the build.cmd compatibility input; no endpoint overrides are defined here.
