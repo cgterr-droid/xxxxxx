@@ -11,7 +11,7 @@ pub const PROFILE_OPTION: &str = "server-profile";
 pub const REVISION_OPTION: &str = "server-profile-revision";
 pub const PROFILE_STATE_OPTION: &str = "server-profile-state";
 pub const PROFILE_ERROR_OPTION: &str = "server-profile-error";
-pub const SERVER_PUBLIC_KEY: &str = "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM";
+pub const SERVER_PUBLIC_KEY: &str = "KZQMW8XH7AKM4NWR5SZC3VBE6FD2L9AT8XH4KM7NS=";
 pub const ENDPOINT_KEYS: &[&str] = &[
     "custom-rendezvous-server", "relay-server", "api-server", "key",
 ];
