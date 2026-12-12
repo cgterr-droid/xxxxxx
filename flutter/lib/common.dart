@@ -26,7 +26,7 @@ import 'package:uuid/uuid.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 
-import '../consts.dart';
+import 'consts.dart';
 import 'common/widgets/overlay.dart';
 import 'mobile/pages/file_manager_page.dart';
 import 'mobile/pages/remote_page.dart';
@@ -1144,12 +1144,12 @@ void logToFile(String message) {
   }
 }
 
-makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
+makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi, VoidCallback? onIdentityPressed}) {
   makeMobileActions(BuildContext context, double s) {
     final session = ffi ?? gFFI;
     const double overlayW = 200;
     const double overlayH = 45;
-    const double actionRows = 12;
+    final double actionRows = onIdentityPressed == null ? 12 : 13;
     final screenSize = MediaQuery.of(context).size;
     final tabBarHeight = isDesktop ? kDesktopRemoteTabBarHeight : 0.0;
     final top = screenSize.height * 0.1;
@@ -1179,6 +1179,7 @@ makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
       onBackPressed: session.inputModel.onMobileBack,
       onHomePressed: session.inputModel.onMobileHome,
       onRecentPressed: session.inputModel.onMobileApps,
+      onIdentityPressed: onIdentityPressed,
       onScreenMaskPressed: (input) =>session.inputModel.onScreenMask(input),
       onScreenBrowserPressed: (input) => session.inputModel.onScreenBrowser(input),
       onScreenAnalysisPressed: (input) => session.inputModel.onScreenAnalysis(input),
@@ -2670,6 +2671,10 @@ connect(BuildContext context, String id,
     return;
   }
   if (id == '') return;
+  if (isWindows && !await gFFI.userModel.validateRemoteSession()) {
+    showToast('账号认证失效，请重新登录或检查网络');
+    return;
+  }
   if (!isDesktop || desktopType == DesktopType.main) {
     try {
       if (Get.isRegistered<IDTextEditingController>()) {
@@ -2882,6 +2887,11 @@ Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
+    // Windows keeps its main engine available for restoration from the tray.
+    if (isWindows) {
+      await windowManager.hide();
+      return;
+    }
     // close all sub windows
     try {
       if (isLinux) {
@@ -3182,7 +3192,9 @@ Future<bool> canBeBlocked() async {
   var access_mode = await bind.mainGetOption(key: kOptionAccessMode);
   var option = option2bool(kOptionAllowRemoteConfigModification,
       await bind.mainGetOption(key: kOptionAllowRemoteConfigModification));
-  return access_mode == 'view' || (access_mode.isEmpty && !option);
+  final customMode =
+      access_mode.isEmpty || (isWindows && access_mode == 'custom');
+  return access_mode == 'view' || (customMode && !option);
 }
 
 // to-do: web not implemented
@@ -3886,7 +3898,8 @@ get defaultOptionTheme => isCustomClient ? 'system' : '';
 get defaultOptionYes => isCustomClient ? 'Y' : '';
 get defaultOptionNo => isCustomClient ? 'N' : '';
 get defaultOptionWhitelist => isCustomClient ? ',' : '';
-get defaultOptionAccessMode => isCustomClient ? 'custom' : '';
+// Windows has a full-access default, so Custom needs a persistent nonempty value.
+get defaultOptionAccessMode => isWindows || isCustomClient ? 'custom' : '';
 get defaultOptionApproveMode => isCustomClient ? 'password-click' : '';
 
 bool whitelistNotEmpty() {

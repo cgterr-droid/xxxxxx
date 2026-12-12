@@ -130,6 +130,13 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
         val isOpen: Boolean
             get() = ctx != null
 
+        @JvmStatic
+        fun launchIdentityVerification(intent: Intent): Boolean {
+            val service = ctx ?: return false
+            service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return true
+        }
+
         val isTouchBlockOn: Boolean
             get() = ctx?.touchBlockEnabled ?: false
 
@@ -1095,6 +1102,12 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
         val keyEvent = KeyEvent.parseFrom(data)
         val keyboardMode = keyEvent.getMode()
 
+        // Language switching belongs to the phone IME via ADB system injection.
+        // If ADB disappears after the PC queued this key, never deliver it to an
+        // editor via AccessibilityInputConnection or the legacy node fallback.
+        if (keyboardMode == KeyboardMode.Map && keyEvent.hasChr() &&
+            keyEvent.getChr() == KeyEventAndroid.KEYCODE_LANGUAGE_SWITCH) return
+
         // Explicit remote text (including Ctrl+V) must be committed once, without
         // relying on background clipboard access or a synthetic key-up event.
         if (keyEvent.hasSeq()) {
@@ -1130,6 +1143,21 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
             if (tryHandleVolumeKeyEvent(event)) {
                 return
             } else if (tryHandlePowerKeyEvent(event)) {
+                return
+            }
+        }
+
+        // Editing keys must never fall through to another editable/accessibility
+        // node. The PC floating keyboard uses complete presses with no modifiers.
+        ke?.let { event ->
+            if (textToCommit == null && !event.isCtrlPressed && !event.isAltPressed &&
+                !event.isMetaPressed && event.keyCode in arrayOf(
+                    KeyEventAndroid.KEYCODE_DEL, KeyEventAndroid.KEYCODE_FORWARD_DEL,
+                    KeyEventAndroid.KEYCODE_ENTER
+                )) {
+                Handler(Looper.getMainLooper()).post {
+                    if (ctx === this) sendFocusedEditingKey(event, keyEvent.getPress())
+                }
                 return
             }
         }
@@ -1170,6 +1198,32 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
                     }
                 }
             }
+        }
+    }
+
+    private fun sendFocusedEditingKey(event: KeyEventAndroid, press: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val connection = getInputMethod()?.getCurrentInputConnection()
+            if (connection != null) {
+                connection.sendKeyEvent(event)
+                if (press) connection.sendKeyEvent(KeyEventAndroid(KeyEventAndroid.ACTION_UP, event.keyCode))
+                return
+            }
+        }
+        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+        try {
+            if (!node.refresh() || !node.isEditable || !node.isEnabled || !node.isFocused) return
+            // The node fallback edits text on key-down; key-up must not write it
+            // again or invoke an editor action twice.
+            if (event.action != KeyEventAndroid.ACTION_DOWN) return
+            if (Build.VERSION.SDK_INT >= 30 && event.keyCode == KeyEventAndroid.KEYCODE_ENTER &&
+                !event.isShiftPressed) {
+                val action = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER
+                if (node.actionList.any { it.id == action.id } && node.performAction(action.id)) return
+            }
+            trySendKeyEvent(event, node, null)
+        } finally {
+            if (Build.VERSION.SDK_INT < 33) node.recycle()
         }
     }
 
@@ -1341,7 +1395,7 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
         return linkedList
     }
 
-    private fun trySendKeyEvent(event: KeyEventAndroid, node: AccessibilityNodeInfo, textToCommit: String?): Boolean {
+    private fun trySendKeyEvent(event: KeyEventAndroid, node: AccessibilityNodeInfo, textToCommit: String?): Boolean = try {
         node.refresh()
         this.fakeEditTextForTextStateCalculation?.setSelection(0,0)
         this.fakeEditTextForTextStateCalculation?.setText(null)
@@ -1415,7 +1469,10 @@ class nZW99cdXQ0COhB2o : AccessibilityService() {
 
             success = updateTextAndSelectionForAccessibiltyNode(node)
         }
-        return success
+        success
+    } finally {
+        // This EditText is only scratch space, not input history.
+        fakeEditTextForTextStateCalculation?.setText(null)
     }
 
     fun updateTextForAccessibilityNode(node: AccessibilityNodeInfo): Boolean {

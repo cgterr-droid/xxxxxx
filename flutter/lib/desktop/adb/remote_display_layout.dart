@@ -6,16 +6,18 @@ import '../../models/model.dart';
 import '../../models/platform_model.dart' show bind;
 import 'remote_adb_mirror.dart';
 import 'remote_adb_mirror_view.dart';
+import '../widgets/remote_keyboard.dart';
 
 /// The ordinary canvas stays at (0, 0); only its viewport width changes.
 /// Both children stay mounted when a source closes, preserving their session ownership.
 class RemoteDisplayLayout extends StatefulWidget {
   const RemoteDisplayLayout({super.key, required this.ffi, required this.mirror, required this.ordinary,
-    required this.onAdbFocusRequested});
+    required this.onAdbFocusRequested, required this.keyboard});
   final FFI ffi;
   final RemoteAdbMirror mirror;
   final Widget ordinary;
   final VoidCallback onAdbFocusRequested;
+  final RemoteKeyboardController keyboard;
 
   @override
   State<RemoteDisplayLayout> createState() => _RemoteDisplayLayoutState();
@@ -89,6 +91,7 @@ class _RemoteDisplayLayoutState extends State<RemoteDisplayLayout> {
         final width = constraints.maxWidth;
         final dividerWidth = width.clamp(0.0, 1.0).toDouble();
         final ordinaryWidth = both ? (width - dividerWidth) / 2 : width;
+        final adbLeft = both ? ordinaryWidth + dividerWidth : 0.0;
         return ColoredBox(color: kColorCanvas, child: Stack(fit: StackFit.expand, children: [
           Positioned(key: const ValueKey('ordinary-display'), left: 0, top: 0, bottom: 0, width: ordinaryWidth,
             child: Offstage(offstage: !showOrdinary,
@@ -100,15 +103,30 @@ class _RemoteDisplayLayoutState extends State<RemoteDisplayLayout> {
                       style: const TextStyle(color: Colors.white70, fontSize: 14,
                         shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))))),
               ])))),
-          Positioned(key: const ValueKey('adb-display'), left: both ? ordinaryWidth + dividerWidth : 0, top: 0, right: 0, bottom: 0,
+          Positioned(key: const ValueKey('adb-display'), left: adbLeft, top: 0, right: 0, bottom: 0,
             child: Offstage(offstage: !adb && showOrdinary,
-              child: ClipRect(child: AnimatedBuilder(animation: widget.mirror, builder: (context, _) =>
-                adb || widget.mirror.active || widget.mirror.error.isNotEmpty
-                    ? RemoteAdbMirrorView(mirror: widget.mirror, onFocusRequested: widget.onAdbFocusRequested,
-                        alignment: both ? Alignment.centerLeft : Alignment.center)
-                    : const SizedBox.expand())))),
+              child: ClipRect(child: Stack(fit: StackFit.expand, children: [
+                AnimatedBuilder(animation: widget.mirror, builder: (context, _) =>
+                  adb || widget.mirror.active || widget.mirror.error.isNotEmpty
+                      ? RemoteAdbMirrorView(mirror: widget.mirror, onFocusRequested: widget.onAdbFocusRequested,
+                          alignment: both ? Alignment.centerLeft : Alignment.center)
+                      : const SizedBox.expand()),
+              ])))),
           if (both) Positioned(left: ordinaryWidth, top: 0, bottom: 0, width: dividerWidth,
             child: ColoredBox(color: Theme.of(context).dividerColor.withOpacity(0.65))),
+          // Keep both keyboard layers mounted, above both input surfaces. Their
+          // alignment uses the source pane; dragging uses the whole workspace.
+          Positioned.fill(key: const ValueKey('ordinary-keyboard'),
+            child: Offstage(offstage: !_ordinaryVisible,
+              child: RemoteKeyboardLayer(controller: widget.keyboard,
+                target: RemoteKeyboardTarget.ordinary,
+                surfaceBounds: Rect.fromLTWH(0, 0, ordinaryWidth, constraints.maxHeight)))),
+          Positioned.fill(key: const ValueKey('adb-keyboard'),
+            child: Offstage(offstage: !adb,
+              child: RemoteKeyboardLayer(controller: widget.keyboard,
+                target: RemoteKeyboardTarget.adb,
+                surfaceBounds: Rect.fromLTWH(adbLeft, 0, width - adbLeft, constraints.maxHeight),
+                alignment: both ? Alignment.centerLeft : Alignment.center))),
         ]));
       });
     }));

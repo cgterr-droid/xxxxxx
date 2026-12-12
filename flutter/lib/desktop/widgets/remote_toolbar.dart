@@ -26,6 +26,8 @@ import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
 import '../adb/remote_adb_menu.dart';
 import '../adb/remote_adb_session_state.dart';
+import 'remote_keyboard.dart';
+import 'identity_verification_dialog.dart';
 
 class ToolbarState {
   late RxBool _pin;
@@ -488,7 +490,53 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     if (widget.ffi.connType == ConnType.defaultConn) {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
+    if (!isWeb && widget.ffi.connType == ConnType.defaultConn && widget.ffi.ffiModel.isPeerAndroid) {
+      toolbarItems.add(Consumer<RemoteKeyboardController>(builder: (context, keyboard, _) =>
+        _IconSubmenuButton(
+          tooltip: keyboard.notice.isEmpty ? '悬浮键盘' : '悬浮键盘 · ${keyboard.notice}',
+          icon: const SizedBox(width: 32, height: 32,
+              child: Icon(Icons.keyboard_alt_outlined, color: Colors.white, size: 23)),
+          ffi: widget.ffi, color: _ToolbarTheme.blueColor, hoverColor: _ToolbarTheme.hoverBlueColor,
+          menuChildrenGetter: () => [
+            RdoMenuButton<RemoteKeyboardMode>(value: RemoteKeyboardMode.physical,
+              groupValue: keyboard.mode, child: const Text('实体模式 · 发送按键'), ffi: widget.ffi,
+              onChanged: keyboard.available ? (_) => keyboard.show(RemoteKeyboardMode.physical) : null),
+            RdoMenuButton<RemoteKeyboardMode>(value: RemoteKeyboardMode.visual,
+              groupValue: keyboard.mode, child: const Text('虚拟模式 · 点击穿透'), ffi: widget.ffi,
+              onChanged: keyboard.available ? (_) => keyboard.show(RemoteKeyboardMode.visual) : null),
+            const Divider(),
+            RdoMenuButton<RemoteKeyboardTarget>(value: RemoteKeyboardTarget.ordinary,
+              groupValue: keyboard.target, child: const Text('附着普通画面'), ffi: widget.ffi,
+              onChanged: (_) => keyboard.selectTarget(RemoteKeyboardTarget.ordinary)),
+            RdoMenuButton<RemoteKeyboardTarget>(value: RemoteKeyboardTarget.adb,
+              groupValue: keyboard.target, child: const Text('附着 ADB 画面'), ffi: widget.ffi,
+              onChanged: (_) => keyboard.selectTarget(RemoteKeyboardTarget.adb)),
+            const Divider(),
+            MenuButton(ffi: widget.ffi, onPressed: keyboard.resetPlacement, child: const Text('重置位置和大小')),
+            MenuButton(ffi: widget.ffi, onPressed: keyboard.close, child: const Text('关闭悬浮键盘')),
+          ],
+        )));
+    }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
+    if (!isWeb && widget.ffi.connType == ConnType.defaultConn && widget.ffi.ffiModel.isPeerAndroid) {
+      toolbarItems.add(_IconSubmenuButton(
+        key: ValueKey('identity-${widget.ffi.sessionId}'),
+        tooltip: '验证身份',
+        icon: const SizedBox(width: 32, height: 32,
+            child: Icon(Icons.verified_user_outlined, color: Colors.white, size: 23)),
+        ffi: widget.ffi,
+        color: _ToolbarTheme.blueColor,
+        hoverColor: _ToolbarTheme.hoverBlueColor,
+        menuChildrenGetter: () => [
+          for (final mode in IdentityLaunchMode.values)
+            MenuButton(ffi: widget.ffi, child: Text(mode.label),
+                onPressed: widget.ffi.ffiModel.viewOnly ? null
+                    : () => context.read<IdentityVerificationController>().start(mode)),
+          MenuButton(ffi: widget.ffi, child: const Text('关闭身份验证'),
+              onPressed: () => context.read<IdentityVerificationController>().close()),
+        ],
+      ));
+    }
     if (!isWeb && widget.ffi.connType == ConnType.defaultConn) {
       toolbarItems.add(Consumer<RemoteAdbSessionState?>(builder: (context, adbState, _) => _IconSubmenuButton(
         key: ValueKey('adb-${widget.ffi.sessionId}'),

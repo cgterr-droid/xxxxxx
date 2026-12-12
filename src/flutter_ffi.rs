@@ -163,6 +163,8 @@ pub fn session_start(
     session_id: SessionID,
     id: String,
 ) -> ResultType<()> {
+    #[cfg(windows)]
+    if !crate::device_auth::controller_session_authorized() { hbb_common::bail!("Account session expired"); }
     session_start_(&session_id, &id, events2ui)
 }
 
@@ -172,6 +174,8 @@ pub fn session_start_with_displays(
     id: String,
     displays: Vec<i32>,
 ) -> ResultType<()> {
+    #[cfg(windows)]
+    if !crate::device_auth::controller_session_authorized() { hbb_common::bail!("Account session expired"); }
     session_start_(&session_id, &id, events2ui)?;
 
     if let Some(session) = sessions::get_session_by_session_id(&session_id) {
@@ -289,6 +293,8 @@ pub fn session_get_is_recording(session_id: SessionID) -> SyncReturn<bool> {
 }
 
 pub fn session_reconnect(session_id: SessionID, force_relay: bool) {
+    #[cfg(windows)]
+    if !crate::device_auth::controller_session_authorized() { return; }
     if let Some(session) = sessions::get_session_by_session_id(&session_id) {
         session.reconnect(force_relay);
     }
@@ -2531,6 +2537,22 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 }
 
 pub fn main_get_common(key: String) -> String {
+    #[cfg(windows)]
+    if key == "close-outgoing-sessions-for-tray" {
+        sessions::close_all_for_tray();
+        return String::new();
+    }
+    #[cfg(windows)]
+    if key == "ensure-windows-tray" {
+        return crate::platform::windows::portable_managed::ensure_tray()
+            .err().map(|error| error.to_string()).unwrap_or_default();
+    }
+    if key == "portable-managed-service" {
+        #[cfg(windows)]
+        return crate::platform::windows::portable_managed::available().to_string();
+        #[cfg(not(windows))]
+        return "false".to_owned();
+    }
     if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
@@ -2593,6 +2615,15 @@ pub fn main_get_common_sync(key: String) -> SyncReturn<String> {
 }
 
 pub fn main_set_common(_key: String, _value: String) {
+    #[cfg(windows)]
+    if _key == "uninstall-portable-service" {
+        std::thread::spawn(|| {
+            if let Err(error) = crate::platform::windows::portable_managed::request("uninstall") {
+                crate::platform::message_box(&format!("卸载后台服务失败：{error}!"));
+            }
+        });
+        return;
+    }
     #[cfg(target_os = "windows")]
     if _key == "install-printer" && crate::platform::is_win_10_or_greater() {
         std::thread::spawn(move || {
@@ -2705,6 +2736,9 @@ pub fn session_get_common_sync(
 }
 
 pub fn session_get_common(session_id: SessionID, key: String, param: String) -> Option<String> {
+    if key == "identity_verification" {
+        return crate::identity_verification::pc::controller(session_id, &param);
+    }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if key == "adb_video" {
         return crate::remote_adb_video::pc::controller(session_id, &param);

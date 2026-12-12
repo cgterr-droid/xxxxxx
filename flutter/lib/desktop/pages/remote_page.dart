@@ -21,6 +21,8 @@ import '../../models/zego_voice_call_model.dart';
 import '../../common/shared_state.dart';
 import '../../utils/image.dart';
 import '../widgets/remote_toolbar.dart';
+import '../widgets/remote_keyboard.dart';
+import '../widgets/identity_verification_dialog.dart';
 import '../widgets/kb_layout_type_chooser.dart';
 import '../widgets/tabbar_widget.dart';
 import '../adb/remote_adb_session_state.dart';
@@ -109,6 +111,8 @@ class _RemotePageState extends State<RemotePage>
   late FFI _ffi;
   late final RemoteAdbSessionState _remoteAdbState;
   late final RemoteAdbMirror _remoteAdbMirror;
+  late final RemoteKeyboardController _remoteKeyboard;
+  late final IdentityVerificationController _identityVerification;
 
   SessionID get sessionId => _ffi.sessionId;
 
@@ -128,6 +132,8 @@ class _RemotePageState extends State<RemotePage>
     _ffi = FFI(widget.sessionId);
     _remoteAdbState = RemoteAdbSessionState(_ffi.sessionId);
     _remoteAdbMirror = RemoteAdbMirror(_ffi, sessionState: _remoteAdbState);
+    _remoteKeyboard = RemoteKeyboardController(_ffi, _remoteAdbMirror, _remoteAdbState);
+    _identityVerification = IdentityVerificationController(_ffi);
     _remoteAdbMirror.hasFrame.addListener(_onAdbFrameAvailability);
     _ffi.zegoVoiceCallModel.addListener(_handleZegoVoiceCallPanelState);
     Get.put<FFI>(_ffi, tag: widget.id);
@@ -191,6 +197,7 @@ class _RemotePageState extends State<RemotePage>
   @override
   void onWindowBlur() {
     super.onWindowBlur();
+    _remoteKeyboard.setWindowFocused(false);
     // On windows, we use `focus` way to handle keyboard better.
     // Now on Linux, there's some rdev issues which will break the input.
     // We disable the `focus` way for non-Windows temporarily.
@@ -206,6 +213,7 @@ class _RemotePageState extends State<RemotePage>
   @override
   void onWindowFocus() {
     super.onWindowFocus();
+    _remoteKeyboard.setWindowFocused(true);
     // See [onWindowBlur].
     if (isWindows) {
       _isWindowBlur = false;
@@ -216,6 +224,7 @@ class _RemotePageState extends State<RemotePage>
   @override
   void onWindowRestore() {
     super.onWindowRestore();
+    _remoteKeyboard.setWindowFocused(true);
     // On windows, we use `onWindowRestore` way to handle window restore from
     // a minimized state.
     if (isWindows) {
@@ -230,6 +239,7 @@ class _RemotePageState extends State<RemotePage>
   @override
   void onWindowMaximize() {
     super.onWindowMaximize();
+    _remoteKeyboard.setWindowFocused(true);
     if (!isLinux) {
       WakelockPlus.enable();
     }
@@ -238,6 +248,7 @@ class _RemotePageState extends State<RemotePage>
   @override
   void onWindowMinimize() {
     super.onWindowMinimize();
+    _remoteKeyboard.setWindowFocused(false);
     if (!isLinux) {
       WakelockPlus.disable();
     }
@@ -278,6 +289,8 @@ class _RemotePageState extends State<RemotePage>
     _ffi.zegoVoiceCallModel.removeListener(_handleZegoVoiceCallPanelState);
     _zegoVoicePanelEdgeOffset.dispose();
     _rawKeyFocusNode.dispose();
+    _remoteKeyboard.dispose();
+    _identityVerification.dispose();
     _remoteAdbState.dispose();
     _remoteAdbMirror.hasFrame.removeListener(_onAdbFrameAvailability);
     _remoteAdbMirror.dispose();
@@ -371,7 +384,8 @@ class _RemotePageState extends State<RemotePage>
                   },
                   inputModel: _ffi.inputModel,
                   child: !isWeb && _ffi.connType == ConnType.defaultConn && _ffi.ffiModel.isPeerAndroid
-                      ? RemoteDisplayLayout(ffi: _ffi, mirror: _remoteAdbMirror, ordinary: getBodyForDesktop(context),
+                      ? RemoteDisplayLayout(ffi: _ffi, mirror: _remoteAdbMirror, keyboard: _remoteKeyboard,
+                          ordinary: getBodyForDesktop(context),
                           onAdbFocusRequested: () {
                             _isWindowBlur = false;
                             if (!_rawKeyFocusNode.hasFocus) _rawKeyFocusNode.requestFocus();
@@ -394,8 +408,6 @@ class _RemotePageState extends State<RemotePage>
               ? const Positioned(bottom: 16, left: 16, right: 16,
                   child: IgnorePointer(child: Center(child: Text('此安卓版本不支持开发者画面优先，请更新安卓端'))))
               : const SizedBox.shrink()),
-          Positioned(top: 10, right: 10,
-            child: IgnorePointer(child: _buildStatusMonitors())),
           Stack(
             children: [
               _ffi.ffiModel.pi.isSet.isTrue &&
@@ -414,6 +426,8 @@ class _RemotePageState extends State<RemotePage>
                                       .setMobileActionsOverlayVisible(
                                           false), //false
                                   ffi: _ffi,
+                                  onIdentityPressed: !isWeb && _ffi.connType == ConnType.defaultConn
+                                      ? () => _identityVerification.start(IdentityLaunchMode.accessibility) : null,
                                 )
                               ]),
                             ));
@@ -485,15 +499,25 @@ class _RemotePageState extends State<RemotePage>
             }
           }),
           if (!isWeb && _ffi.connType == ConnType.defaultConn)
-            RemoteAdbSidebar(ffi: _ffi, state: _remoteAdbState, mirror: _remoteAdbMirror),
+            RemoteAdbSidebar(ffi: _ffi, state: _remoteAdbState, mirror: _remoteAdbMirror,
+                onIdentityPressed: () => _identityVerification.start(IdentityLaunchMode.adb)),
           _buildZegoVoiceCallPanel(),
+          Positioned.fill(child: LayoutBuilder(builder: (context, constraints) =>
+            Stack(children: [Positioned(top: 10, right: 10, child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.max(0.0, constraints.maxWidth - 20),
+                  maxHeight: math.max(0.0, constraints.maxHeight - 20)),
+              child: AnimatedBuilder(animation: _identityVerification, builder: (context, _) =>
+                _identityVerification.visible
+                  ? SingleChildScrollView(child: _buildStatusMonitors())
+                  : IgnorePointer(child: _buildStatusMonitors())),
+            ))]))),
         ],
       ),
     );
   }
 
   Widget _buildStatusMonitors() => AnimatedBuilder(
-        animation: Listenable.merge([_remoteAdbState, _remoteAdbMirror, _ffi.ffiModel]),
+        animation: Listenable.merge([_remoteAdbState, _remoteAdbMirror, _ffi.ffiModel, _identityVerification]),
         builder: (context, _) {
           final showAdb = !isWeb && _ffi.connType == ConnType.defaultConn &&
               _ffi.ffiModel.isPeerAndroid;
@@ -511,6 +535,10 @@ class _RemotePageState extends State<RemotePage>
                   privacyPhase == 'starting' || privacyPhase == 'stopping'
               ? null : privacyPhase == 'on';
           return RemoteStatusMonitors(_ffi.qualityMonitorModel, _ffi.openworldStatusModel,
+              // Show Android-specific rows only for Android peers on Windows.
+              showOpenWorldStatus: !isWindows || _ffi.ffiModel.isPeerAndroid,
+              leadingStatus: _identityVerification.visible
+                  ? IdentityVerificationPanel(controller: _identityVerification) : null,
               adbStatus: showAdb ? (
                 video: mediaState('h264'),
                 ignore: mediaState('jpeg'),
@@ -885,6 +913,8 @@ class _RemotePageState extends State<RemotePage>
           ChangeNotifierProvider.value(value: _ffi.canvasModel),
           ChangeNotifierProvider.value(value: _ffi.recordingModel),
           ChangeNotifierProvider.value(value: _remoteAdbState),
+          ChangeNotifierProvider.value(value: _remoteKeyboard),
+          ChangeNotifierProvider.value(value: _identityVerification),
         ], child: buildBody(context)));
   }
 
