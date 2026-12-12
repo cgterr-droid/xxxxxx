@@ -39,17 +39,17 @@ pub const ANDROID: ServerProfile = ServerProfile {
 // PC配置1
 pub const PC_1: ServerProfile = ServerProfile {
     id: "pc_1",
-    name: "服务器 18",
-    id_server: "wgs.67324884.cn:25556",
-    relay_server: "wgs.67324884.cn:25557",
-    api_server: "https://wgs.67324884.cn",
-    voice_token_url: "http://wgs.67324884.cn:25553",
+    name: "服务器 20",
+    id_server: "vse.67324884.cn:25556",
+    relay_server: "vse.67324884.cn:25557",
+    api_server: "https://vse.67324884.cn",
+    voice_token_url: "http://vse.67324884.cn:25553",
 };
 
 // PC配置2
 pub const PC_2: ServerProfile = ServerProfile {
     id: "pc_2",
-    name: "服务器 19",
+    name: "服务器 20",
     id_server: "114.67.220.143:25556",
     relay_server: "114.67.220.143:25557",
     api_server: "https://114.67.220.143",
