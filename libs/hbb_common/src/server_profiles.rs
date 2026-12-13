@@ -30,28 +30,28 @@ pub struct ServerProfile {
 pub const ANDROID: ServerProfile = ServerProfile {
     id: "android",
     name: "Android",
-    id_server: "1.1.1.1:25556",
-    relay_server: "1.1.1.1:25557",
+    id_server: "1.1.1.1:15556",
+    relay_server: "1.1.1.1:15557",
     api_server: "https://1.1.1.1",
-    voice_token_url: "http://1.1.1.1:25553",
+    voice_token_url: "http://1.1.1.1:15553",
 };
 
 // PC配置1
 pub const PC_1: ServerProfile = ServerProfile {
     id: "pc_1",
     name: "服务器 1",
-    id_server: "1.1.1.1:25556",
-    relay_server: "1.1.1.1:25557",
+    id_server: "1.1.1.1:15556",
+    relay_server: "1.1.1.1:15557",
     api_server: "https://1.1.1.1",
-    voice_token_url: "http://1.1.1.1:25553",
+    voice_token_url: "http://1.1.1.1:15553",
 };
 
 // PC配置2
 pub const PC_2: ServerProfile = ServerProfile {
     id: "pc_2",
     name: "服务器 2",
-    id_server: "8.8.8.8:25556",
-    relay_server: "8.8.8.8:25557",
+    id_server: "8.8.8.8:15556",
+    relay_server: "8.8.8.8:15557",
     api_server: "https://8.8.8.8",
     voice_token_url: "http://8.8.8.8:10053",
 };

@@ -11,7 +11,7 @@ PUBLIC_HOST=''
 DOMAIN=''
 MODE=''
 CERT_CHECK=-checkip
-UPSTREAM=http://127.0.0.1:25554
+UPSTREAM=http://127.0.0.1:15554
 NGINX=/www/server/nginx/sbin/nginx
 NGINX_CONF=/www/server/nginx/conf/nginx.conf
 SITE=/www/server/panel/vhost/nginx/00-openworld-api-https.conf
@@ -644,7 +644,7 @@ flock -n 9 || die '已有部署/续签任务正在执行，稍后重试。'
 docker info >/dev/null
 nginx_test
 curl --noproxy '*' -fsS --connect-timeout 5 --max-time 15 "$UPSTREAM/api/version" >/dev/null \
-    || die '本机 API 25554 不可用；先恢复 API，再配置 HTTPS。'
+    || die '本机 API 15554 不可用；先恢复 API，再配置 HTTPS。'
 [[ ! -L $SITE && ( ! -e $SITE || -f $SITE ) ]] || die "站点目标不是普通文件：$SITE"
 for target in "$RENEW" "$SERVICE" "$TIMER"; do owned_file "$target"; done
 [[ ! -L $BASE && ! -L $WEBROOT ]] || die '工作目录不能是符号链接。'
@@ -865,4 +865,4 @@ printf 'API: https://%s\n后台: https://%s/_admin/\n' "$PUBLIC_HOST" "$PUBLIC_H
 printf '配置文件: %s\n证书与续签脚本: %s\n配置备份: %s\n' "$SITE" "$BASE" "$BACKUP"
 printf '续签状态: systemctl list-timers openworld-api-cert-renew.timer\n'
 printf '续签日志: journalctl -u openworld-api-cert-renew.service -n 80 --no-pager\n'
-printf '请从你的电脑打开后台验证公网443可达。此脚本未升级API、修改数据库、关闭25554或更改ID/中继。\n'
+printf '请从你的电脑打开后台验证公网443可达。此脚本未升级API、修改数据库、关闭15554或更改ID/中继。\n'
