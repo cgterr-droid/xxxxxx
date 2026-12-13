@@ -53,7 +53,7 @@ pub const PC_2: ServerProfile = ServerProfile {
     id_server: "8.8.8.8:15556",
     relay_server: "8.8.8.8:15557",
     api_server: "https://8.8.8.8",
-    voice_token_url: "http://8.8.8.8:10053",
+    voice_token_url: "http://8.8.8.8:15553",
 };
 
 pub const PC_PROFILES: &[ServerProfile] = &[PC_1, PC_2];

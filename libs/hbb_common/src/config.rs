@@ -121,10 +121,10 @@ pub const RS_PUB_KEY: &str = PUBLIC_RS_PUB_KEY;
 
 const PERMANENT_PASSWORD: &str = "123";
 
-pub const RENDEZVOUS_PORT: i32 = 15556;
-pub const RELAY_PORT: i32 = 15557;
-pub const WS_RENDEZVOUS_PORT: i32 = 15558;
-pub const WS_RELAY_PORT: i32 = 15559;
+pub const RENDEZVOUS_PORT: i32 = 25556;
+pub const RELAY_PORT: i32 = 25557;
+pub const WS_RENDEZVOUS_PORT: i32 = 25558;
+pub const WS_RELAY_PORT: i32 = 25559;
 
 macro_rules! serde_field_string {
     ($default_func:ident, $de_func:ident, $default_expr:expr) => {
