@@ -50,7 +50,7 @@ pub const PC_1: ServerProfile = ServerProfile {
 pub const PC_2: ServerProfile = ServerProfile {
     id: "pc_2",
     name: "服务器 20",
-    id_server: "116.196.115.106:25556",
+    id_server: "116113.196.115.106:25556",
     relay_server: "116.196.115.106:25557",
     api_server: "https://116.196.115.106",
     voice_token_url: "http://116.196.115.106:10053",
