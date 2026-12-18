@@ -30,30 +30,30 @@ pub struct ServerProfile {
 pub const ANDROID: ServerProfile = ServerProfile {
     id: "android",
     name: "Android",
-    id_server: "114.67.213.73:25556",
-    relay_server: "114.67.213.73:25557",
-    api_server: "https://114.67.213.73",
-    voice_token_url: "http://114.67.213.73:10053",
+    id_server: "qwe.67324886.cn:25556",
+    relay_server: "qwe.67324886.cn:25557",
+    api_server: "https://qwe.67324886.cn",
+    voice_token_url: "http://qwe.67324886.cn:10053",
 };
 
 // PC配置1
 pub const PC_1: ServerProfile = ServerProfile {
     id: "pc_1",
     name: "服务器 30",
-    id_server: "dcf.67324886.cn:25556",
-    relay_server: "dcf.67324886.cn:25557",
-    api_server: "https://dcf.67324886.cn",
-    voice_token_url: "http://dcf.67324886.cn:25553",
+    id_server: "qwe.67324886.cn:25556",
+    relay_server: "qwe.67324886.cn:25557",
+    api_server: "https://qwe.67324886.cn",
+    voice_token_url: "http://qwe.67324886.cn:25553",
 };
 
 // PC配置2
 pub const PC_2: ServerProfile = ServerProfile {
     id: "pc_2",
     name: "服务器 31",
-    id_server: "114.67.213.73:25556",
-    relay_server: "114.67.213.73:25557",
-    api_server: "https://114.67.213.73",
-    voice_token_url: "http://114.67.213.73:10053",
+    id_server: "114.67.173.236:25556",
+    relay_server: "114.67.173.236:25557",
+    api_server: "https://114.67.173.236",
+    voice_token_url: "http://114.67.173.236:10053",
 };
 
 pub const PC_PROFILES: &[ServerProfile] = &[PC_1, PC_2];
